@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Школьные звонки</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1d3a8a">
+<meta name="claude:search" content="Расписание школьных звонков с отсчётом до конца урока или перемены. Показывает текущий урок и два расписания по дням недели. Школьный таймер звонков.">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f7;--card:#fff;--ink:#14213d;--mute:#5d6880;--line:#dde3ec;--hero:#1d3a8a;--on:#fff;--brass:#ffc52e;--rest:#14724a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1525;--card:#18223a;--ink:#eef2fb;--mute:#9aa6c0;--line:#2a3654;--hero:#24479f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1525;--card:#18223a;--ink:#eef2fb;--mute:#9aa6c0;--line:#2a3654;--hero:#24479f}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 'Golos Text',system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+.hero{background:var(--hero);color:var(--on);border-radius:24px;padding:22px 20px;text-align:center}
+.hero.rest{background:var(--rest)}
+#date{opacity:.8;font-size:14px}
+#state{font-size:20px;font-weight:600;margin-top:14px}
+#time{font-size:clamp(56px,20vw,92px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--brass)}
+.bar{height:10px;border-radius:5px;background:#ffffff33;overflow:hidden;margin:10px 0}
+#fill{height:100%;width:0;background:var(--brass)}
+#sub{font-size:15px;min-height:21px}
+.tabs{display:flex;gap:8px;margin:18px 0 10px}
+button{flex:1;font:600 15px 'Golos Text',system-ui,sans-serif;padding:12px 6px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--ink)}
+ul{list-style:none;padding:0;background:var(--card);border-radius:16px;overflow:hidden}
+li{display:grid;grid-template-columns:36px 1fr auto;gap:8px;padding:12px 14px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+li:first-child{border:0}
+li b{font-weight:800}
+li small{color:var(--mute);font-size:13px;align-self:center}
+li.done{opacity:.45}
+li.now{background:var(--brass);color:#14213d}
+li.now small{color:#14213d}
+li.next{box-shadow:inset 4px 0 var(--brass)}
+[hidden]{display:none!important}
+main{padding-bottom:90px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
+input{width:100%;font:16px 'Golos Text',system-ui,sans-serif;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}
+#msgs{height:calc(100dvh - 230px);overflow-y:auto}
+#msgs p{background:var(--card);border-radius:14px;padding:8px 12px;margin-bottom:8px;overflow-wrap:anywhere}
+#msgs b{display:block;font-size:13px;color:var(--mute)}
+.send{display:flex;gap:8px;margin-top:8px}.send input{margin:0}.send button{flex:0 0 auto}
+</style>
+</head>
+<body>
+<main>
+<section class="hero" id="hero">
+<div id="date"></div>
+<div id="state">Загрузка…</div>
+<div id="time"></div>
+<div class="bar"><div id="fill"></div></div>
+<div id="sub"></div>
+</section>
+<div class="tabs"><button id="tA">Пн, Чт</button><button id="tB">Вт, Ср, Пт</button></div>
+<ul id="list"></ul>
+</main>
+<main id="chat" hidden>
+<div id="login"><h2>Чат класса</h2><p id="note">Напиши своё имя и код класса.</p><br>
+<input id="name" maxlength="20" placeholder="Твоё имя">
+<input id="code" maxlength="30" placeholder="Код класса (от 6 символов)">
+<button id="enter" style="width:100%">Войти в чат</button></div>
+<div id="room" hidden><button id="out" style="width:100%;margin-bottom:8px">Сменить имя или код</button>
+<div id="msgs" aria-live="polite"></div>
+<div class="send"><input id="text" maxlength="300" placeholder="Сообщение"><button id="go">Отправить</button></div></div>
+</main>
+<nav><button id="n1" aria-pressed="true">🔔 Звонки</button><button id="n2" aria-pressed="false">💬 Чат</button></nav>
+<script>
+const parse=s=>s.split(' ').map((p,i)=>{const [a,b]=p.split('-').map(t=>{const [h,m]=t.split(':');return h*3600+m*60});return{a,b,i}});
+const A=parse('8:00-8:25 8:30-9:10 9:15-9:55 10:10-10:50 11:05-11:45 12:00-12:40 12:45-13:25 13:35-14:15 14:20-15:00 15:05-15:45').map(l=>({...l,n:l.i}));
+const B=parse('8:00-8:40 8:45-9:25 9:40-10:20 10:35-11:15 11:30-12:10 12:15-12:55 13:05-13:45 13:50-14:30 14:35-15:15 15:20-16:00').map(l=>({...l,n:l.i+1}));
+const $=id=>document.getElementById(id);
+const hm=s=>Math.floor(s/3600)+':'+String(s/60%60).padStart(2,'0');
+const left=s=>{const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+let chosen=null;
+$('tA').onclick=()=>{chosen=A;draw()};
+$('tB').onclick=()=>{chosen=B;draw()};
+function draw(){
+  const d=new Date(),day=d.getDay(),t=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();
+  const today=day==1||day==4?A:day==2||day==3||day==5?B:null;
+  const lessons=today?today.filter(l=>!(today==B&&l.n==10&&day!=5)):[];
+  const i=lessons.findIndex(l=>t<l.b),cur=lessons[i];
+  let state,time='',sub='',p=0,rest=false,active=null,next=null;
+  if(!today){state='Сегодня выходной';time='🎉';sub='Уроки начнутся в понедельник в 8:00';rest=true}
+  else if(!cur){state='Уроки закончились';time='🔔';sub='Можно идти домой';rest=true;p=1}
+  else if(t>=cur.a){active=cur;state='До конца '+cur.n+'-го урока';time=left(cur.b-t);p=(t-cur.a)/(cur.b-cur.a);sub='Звонок в '+hm(cur.b)}
+  else{next=cur;rest=true;const prev=lessons[i-1];
+    state=(prev?'Перемена. ':'')+'До начала '+cur.n+'-го урока';time=left(cur.a-t);
+    if(prev)p=(t-prev.b)/(cur.a-prev.b);
+    sub=prev?'Потом урок до '+hm(cur.b):'Первый звонок в '+hm(cur.a)}
+  $('date').textContent=d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})+', '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  $('state').textContent=state;$('time').textContent=time;$('sub').textContent=sub;
+  $('fill').style.width=p*100+'%';$('hero').classList.toggle('rest',rest);
+  const view=chosen||today||A;
+  $('tA').setAttribute('aria-pressed',view==A);$('tB').setAttribute('aria-pressed',view==B);
+  $('list').innerHTML=view.map((l,k)=>{
+    const same=view==today,after=view[k+1];
+    const cls=!same?'':active&&active.n==l.n?'now':next&&next.n==l.n?'next':t>=l.b?'done':'';
+    const note=view==B&&l.n==10?'только пт':after?'перемена '+(after.a-l.b)/60+' мин':'';
+    return `<li class="${cls}"><b>${l.n}</b><span>${hm(l.a)} – ${hm(l.b)}</span><small>${note}</small></li>`}).join('');
+}
+draw();setInterval(draw,1000);
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyD81MMSq2CDggkuWOFfqp_Y2nR6IhLNjQ0",
+  authDomain: "chat-95d61.firebaseapp.com",
+  databaseURL: "https://chat-95d61-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "chat-95d61",
+  storageBucket: "chat-95d61.firebasestorage.app",
+  messagingSenderId: "861394844863",
+  appId: "1:861394844863:web:834ba0c930c78a56845a0a"
+};
+
+const tab=c=>{document.querySelector('main').hidden=c;$('chat').hidden=!c;$('n1').setAttribute('aria-pressed',!c);$('n2').setAttribute('aria-pressed',c)};
+$('n1').onclick=()=>tab(false);$('n2').onclick=()=>tab(true);
+const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let db=null,ref=null,me='';
+if(firebaseConfig&&window.firebase){firebase.initializeApp(firebaseConfig);db=firebase.database()}
+else $('note').textContent='Чат ещё не подключён.';
+$('name').value=get('name');$('code').value=get('code');
+$('enter').onclick=()=>{
+  me=$('name').value.trim();const code=$('code').value.toLowerCase().replace(/[^a-zа-яё0-9-]/g,'');
+  if(!db)return;
+  if(!me||code.length<6){$('note').textContent='Нужны имя и код от 6 букв или цифр.';return}
+  put('name',me);put('code',code);
+  ref=db.ref('chat/'+code);$('msgs').textContent='';
+  $('login').hidden=true;$('room').hidden=false;
+  ref.limitToLast(100).on('child_added',s=>{
+    const m=s.val(),p=document.createElement('p'),b=document.createElement('b');
+    b.textContent=m.n+', '+new Date(m.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    p.append(b,String(m.t));$('msgs').append(p);$('msgs').scrollTop=1e9},
+    ()=>{$('msgs').textContent='Не получилось открыть чат. Проверь правила базы.'});
+};
+$('out').onclick=()=>{ref.off();$('room').hidden=true;$('login').hidden=false};
+function send(){
+  const t=$('text').value.trim();if(!t)return;$('text').value='';
+  ref.push({n:me,t,ts:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{$('text').value=t;alert('Сообщение не отправилось')});
+}
+$('go').onclick=send;$('text').onkeydown=e=>{if(e.key=='Enter')send()};
+</script>
+</body>
+</html>
