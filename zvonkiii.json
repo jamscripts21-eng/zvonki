@@ -1,0 +1,39 @@
+{
+  "background_color": "#3ef69c",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Звонки (для 5А)",
+  "orientation": "any",
+  "scope": "/zvonki/",
+  "short_name": "Звонки 5А",
+  "start_url": "/zvonki/",
+  "theme_color": "#832bdd",
+  "id": "qwixy",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
